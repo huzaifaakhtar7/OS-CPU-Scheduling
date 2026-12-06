@@ -135,6 +135,15 @@ section[data-testid="stSidebar"] {
     border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
+.pill {
+    display: inline-block;
+    padding: 0.45rem 1rem;
+    border-radius: 12px;
+    color: white;
+    font-weight: 700;
+    margin-top: 0.1rem;
+}
+
 .footer {
     text-align: center;
     color: #6b7399;
@@ -154,6 +163,8 @@ st.markdown("""
     <span class="badge">Round Robin</span>
 </div>
 """, unsafe_allow_html=True)
+
+
 SAMPLES = {
     "FCFS": [[0, 5, 1], [1, 3, 1], [2, 8, 1]],
     "SJF": [[0, 8, 1], [1, 4, 1], [2, 9, 1], [3, 5, 1]],
@@ -162,26 +173,20 @@ SAMPLES = {
 }
 
 
-def make_table(rows):
-    return pd.DataFrame({
-        "Process": ["P" + str(i + 1) for i in range(len(rows))],
-        "Arrival Time": [r[0] for r in rows],
-        "Burst Time": [r[1] for r in rows],
-        "Priority": [r[2] for r in rows],
-    })
+def fill_rows(rows):
+    st.session_state.n = len(rows)
+    for i in range(len(rows)):
+        st.session_state["at_" + str(i)] = rows[i][0]
+        st.session_state["bt_" + str(i)] = rows[i][1]
+        st.session_state["pr_" + str(i)] = rows[i][2]
 
 
-if "data" not in st.session_state:
-    st.session_state.data = make_table(SAMPLES["FCFS"])
-    st.session_state.version = 0
-    st.session_state.n = 3
+if "n" not in st.session_state:
+    fill_rows(SAMPLES["FCFS"])
 
 
 def load_sample():
-    rows = SAMPLES[st.session_state.algo]
-    st.session_state.data = make_table(rows)
-    st.session_state.n = len(rows)
-    st.session_state.version += 1
+    fill_rows(SAMPLES[st.session_state.algo])
     st.session_state.pop("result", None)
 
 
@@ -214,39 +219,38 @@ with st.sidebar:
     st.caption("CT = Completion Time · TAT = Turnaround Time")
     st.caption("WT = Waiting Time")
 
-    old = st.session_state.data
-if n != len(old):
-    rows = []
-    for i in range(n):
-        if i < len(old):
-            rows.append([int(old.iloc[i]["Arrival Time"]), int(old.iloc[i]["Burst Time"]), int(old.iloc[i]["Priority"])])
-        else:
-            rows.append([0, 1, 1])
-    st.session_state.data = make_table(rows)
-    st.session_state.version += 1
-    st.session_state.pop("result", None)
 
 st.markdown('<div class="section">📝 Process Details</div>', unsafe_allow_html=True)
 
-columns = ["Process", "Arrival Time", "Burst Time"]
-if algo == "Priority":
-    columns.append("Priority")
+show_pr = algo == "Priority"
+widths = [1, 2, 2, 2] if show_pr else [1, 2, 2]
 
-edited = st.data_editor(
-    st.session_state.data,
-    key="editor_" + str(st.session_state.version),
-    hide_index=True,
-    width="stretch",
-    num_rows="fixed",
-    disabled=["Process"],
-    column_order=columns,
-    column_config={
-        "Arrival Time": st.column_config.NumberColumn(min_value=0, step=1, required=True),
-        "Burst Time": st.column_config.NumberColumn(min_value=1, step=1, required=True),
-        "Priority": st.column_config.NumberColumn(min_value=0, step=1, required=True),
-    },
-)
-st.session_state.data = edited
+head = st.columns(widths)
+head[0].markdown("**Process**")
+head[1].markdown("**Arrival Time**")
+head[2].markdown("**Burst Time**")
+if show_pr:
+    head[3].markdown("**Priority**")
+
+at = []
+bt = []
+pr = []
+
+for i in range(n):
+    for name, default in [("at_", 0), ("bt_", 1), ("pr_", 1)]:
+        if name + str(i) not in st.session_state:
+            st.session_state[name + str(i)] = default
+
+    row = st.columns(widths)
+    row[0].markdown('<div class="pill" style="background:' + COLORS[i % len(COLORS)] + '">P' + str(i + 1) + '</div>',
+                    unsafe_allow_html=True)
+    at.append(row[1].number_input("AT", min_value=0, step=1, key="at_" + str(i), label_visibility="collapsed"))
+    bt.append(row[2].number_input("BT", min_value=1, step=1, key="bt_" + str(i), label_visibility="collapsed"))
+    if show_pr:
+        pr.append(row[3].number_input("PR", min_value=0, step=1, key="pr_" + str(i), label_visibility="collapsed"))
+    else:
+        pr.append(st.session_state["pr_" + str(i)])
+
 
 def run_algorithm(name, at, bt, pr, is_pre, quantum):
     if name == "FCFS":
@@ -259,9 +263,9 @@ def run_algorithm(name, at, bt, pr, is_pre, quantum):
 
 
 if st.button("🚀 Run Simulation"):
-    at = [int(x) for x in edited["Arrival Time"]]
-    bt = [int(x) for x in edited["Burst Time"]]
-    pr = [int(x) for x in edited["Priority"]]
+    at = [int(x) for x in at]
+    bt = [int(x) for x in bt]
+    pr = [int(x) for x in pr]
 
     if min(bt) <= 0 or min(at) < 0:
         st.error("Arrival time cannot be negative and burst time must be at least 1.")
@@ -272,6 +276,7 @@ if st.button("🚀 Run Simulation"):
             "at": at, "bt": bt, "pr": pr,
             "gantt": [list(g) for g in gantt], "ct": ct, "tat": tat, "wt": wt,
         }
+
 
 def color_of(name):
     if name == "Idle":
