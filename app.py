@@ -1,0 +1,156 @@
+import streamlit as st
+import pandas as pd
+import plotly.graph_objects as go
+
+from algorithms.fcfs import fcfs
+from algorithms.sjf import sjf
+from algorithms.priority import priority
+from algorithms.round_robin import round_robin
+
+st.set_page_config(page_title="CPU Scheduling Simulator", page_icon="⚙️", layout="wide")
+
+COLORS = ["#8b5cf6", "#06b6d4", "#f43f5e", "#f59e0b", "#10b981",
+          "#3b82f6", "#ec4899", "#84cc16", "#f97316", "#14b8a6"]
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap');
+
+html, body, [class*="css"], .stMarkdown, .stButton button {
+    font-family: 'Poppins', sans-serif;
+}
+
+.stApp {
+    background: radial-gradient(circle at 10% 0%, #2a1b5c 0%, #0b1020 45%),
+                radial-gradient(circle at 90% 100%, #0e3a4a 0%, #0b1020 50%);
+    background-blend-mode: screen;
+}
+
+.hero {
+    padding: 2.2rem 2rem;
+    border-radius: 22px;
+    background: linear-gradient(120deg, #7c3aed 0%, #2563eb 50%, #06b6d4 100%);
+    box-shadow: 0 20px 60px rgba(124, 58, 237, 0.35);
+    margin-bottom: 1.5rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.hero:after {
+    content: "";
+    position: absolute;
+    width: 320px;
+    height: 320px;
+    right: -80px;
+    top: -120px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 50%;
+}
+
+.hero h1 {
+    color: white;
+    font-weight: 800;
+    font-size: 2.6rem;
+    margin: 0;
+}
+
+.hero p {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 1.05rem;
+    margin: 0.4rem 0 0 0;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.25rem 0.8rem;
+    margin-top: 0.9rem;
+    margin-right: 0.4rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    color: white;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.card {
+    padding: 1.2rem 1.3rem;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(8px);
+    transition: transform 0.2s ease, border 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-4px);
+    border: 1px solid rgba(139, 92, 246, 0.6);
+}
+
+.card .label {
+    color: #9aa3c7;
+    font-size: 0.85rem;
+    margin-bottom: 0.3rem;
+}
+
+.card .value {
+    font-size: 2rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, #a78bfa, #22d3ee);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.card .unit {
+    color: #9aa3c7;
+    font-size: 0.8rem;
+}
+
+.section {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin: 1.6rem 0 0.6rem 0;
+    padding-left: 0.7rem;
+    border-left: 4px solid #8b5cf6;
+}
+
+.stButton button {
+    width: 100%;
+    border: none;
+    border-radius: 14px;
+    padding: 0.75rem 1rem;
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: white;
+    background: linear-gradient(90deg, #7c3aed, #2563eb);
+    box-shadow: 0 10px 30px rgba(124, 58, 237, 0.35);
+}
+
+.stButton button:hover {
+    color: white;
+    filter: brightness(1.15);
+}
+
+section[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #161c36 0%, #0b1020 100%);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.footer {
+    text-align: center;
+    color: #6b7399;
+    font-size: 0.85rem;
+    margin-top: 3rem;
+}
+</style>
+""", unsafe_allow_html=True)
+
+st.markdown("""
+<div class="hero">
+    <h1>⚙️ CPU Scheduling Simulator</h1>
+    <p>Visualize how the operating system decides which process gets the CPU</p>
+    <span class="badge">FCFS</span>
+    <span class="badge">SJF / SRTF</span>
+    <span class="badge">Priority</span>
+    <span class="badge">Round Robin</span>
+</div>
+""", unsafe_allow_html=True)
