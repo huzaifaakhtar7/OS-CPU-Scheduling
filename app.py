@@ -154,3 +154,96 @@ st.markdown("""
     <span class="badge">Round Robin</span>
 </div>
 """, unsafe_allow_html=True)
+SAMPLES = {
+    "FCFS": [[0, 5, 1], [1, 3, 1], [2, 8, 1]],
+    "SJF": [[0, 8, 1], [1, 4, 1], [2, 9, 1], [3, 5, 1]],
+    "Priority": [[0, 5, 3], [1, 3, 1], [2, 8, 4], [3, 6, 2]],
+    "Round Robin": [[0, 5, 1], [1, 3, 1], [2, 1, 1], [3, 2, 1], [4, 3, 1]],
+}
+
+
+def make_table(rows):
+    return pd.DataFrame({
+        "Process": ["P" + str(i + 1) for i in range(len(rows))],
+        "Arrival Time": [r[0] for r in rows],
+        "Burst Time": [r[1] for r in rows],
+        "Priority": [r[2] for r in rows],
+    })
+
+
+if "data" not in st.session_state:
+    st.session_state.data = make_table(SAMPLES["FCFS"])
+    st.session_state.version = 0
+    st.session_state.n = 3
+
+
+def load_sample():
+    rows = SAMPLES[st.session_state.algo]
+    st.session_state.data = make_table(rows)
+    st.session_state.n = len(rows)
+    st.session_state.version += 1
+    st.session_state.pop("result", None)
+
+
+with st.sidebar:
+    st.markdown("## 🎛️ Control Panel")
+
+    algo = st.selectbox("Choose Algorithm", ["FCFS", "SJF", "Priority", "Round Robin"], key="algo")
+
+    preemptive = False
+    tq = 2
+
+    if algo == "FCFS":
+        st.info("FCFS is non-preemptive by nature.")
+    elif algo == "Round Robin":
+        st.info("Round Robin is always preemptive.")
+        tq = st.number_input("Time Quantum", min_value=1, value=2, step=1)
+    else:
+        mode = st.radio("Scheduling Type", ["Non-Preemptive", "Preemptive"], horizontal=True)
+        preemptive = mode == "Preemptive"
+        if algo == "Priority":
+            st.caption("Lower number = higher priority")
+
+    st.divider()
+    n = st.number_input("Number of Processes", min_value=1, max_value=15, step=1, key="n")
+    st.button("✨ Load Sample Data", on_click=load_sample)
+
+    st.divider()
+    st.markdown("**Legend**")
+    st.caption("AT = Arrival Time · BT = Burst Time")
+    st.caption("CT = Completion Time · TAT = Turnaround Time")
+    st.caption("WT = Waiting Time")
+
+    old = st.session_state.data
+if n != len(old):
+    rows = []
+    for i in range(n):
+        if i < len(old):
+            rows.append([int(old.iloc[i]["Arrival Time"]), int(old.iloc[i]["Burst Time"]), int(old.iloc[i]["Priority"])])
+        else:
+            rows.append([0, 1, 1])
+    st.session_state.data = make_table(rows)
+    st.session_state.version += 1
+    st.session_state.pop("result", None)
+
+st.markdown('<div class="section">📝 Process Details</div>', unsafe_allow_html=True)
+
+columns = ["Process", "Arrival Time", "Burst Time"]
+if algo == "Priority":
+    columns.append("Priority")
+
+edited = st.data_editor(
+    st.session_state.data,
+    key="editor_" + str(st.session_state.version),
+    hide_index=True,
+    width="stretch",
+    num_rows="fixed",
+    disabled=["Process"],
+    column_order=columns,
+    column_config={
+        "Arrival Time": st.column_config.NumberColumn(min_value=0, step=1, required=True),
+        "Burst Time": st.column_config.NumberColumn(min_value=1, step=1, required=True),
+        "Priority": st.column_config.NumberColumn(min_value=0, step=1, required=True),
+    },
+)
+st.session_state.data = edited
